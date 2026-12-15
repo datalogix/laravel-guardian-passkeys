@@ -6,7 +6,7 @@
 composer require datalogix/laravel-guardian-passkeys
 ```
 
-Installation, options and pages: **[docs](docs/passkeys.md)**
+Documentation: **[docs](docs/passkeys.md)**
 
 ## Testing
 
