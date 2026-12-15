@@ -1,0 +1,17 @@
+[
+    "Add a passkey",
+    "Added :time",
+    "Delete",
+    "Delete the passkey \":name\"?",
+    "Last used :time",
+    "Log in with a passkey",
+    "Log in with the fingerprint, the face or the PIN of your device, or with a security key, instead of your password.",
+    "New name of the passkey",
+    "Not used yet",
+    "Passkeys",
+    "Rename",
+    "The passkey was not created. Please try again.",
+    "The passkey was not used. Try again, or log in another way.",
+    "This browser can't create passkeys.",
+    "You have no passkeys yet."
+]

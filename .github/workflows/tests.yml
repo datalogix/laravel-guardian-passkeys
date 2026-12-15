@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The jobs datalogix.yml can't hold (see the inputs in the core's plugin.yml): without each optional package,
+# the Inertia pages on the Inertia 2 clients, tallkit and the real databases.
+jobs:
+  tests:
+    uses: datalogix/laravel-guardian/.github/workflows/plugin.yml@main
+    with:
+      inertia: true
+      inertia-pages: true
+      tallkit: true
+      databases: true
