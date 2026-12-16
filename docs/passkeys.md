@@ -63,6 +63,21 @@ The login page gets a "Log in with a passkey" button, hidden in browsers without
 
 The options the browser gets, to log in or to create a passkey, work once, for 5 minutes, in the same session.
 
+## Logging out everywhere
+
+A passkey logs in without the password and without a two-factor code, so whoever took over an account may have added one. [Logging a user out everywhere](https://github.com/datalogix/laravel-guardian/blob/main/docs/users.md#logging-a-user-out-everywhere) keeps the passkeys by default, in every fortress with logging in with a passkey on:
+
+- `guardian:logout` warns, for each fortress, who still logs in with a passkey, how many they have and when the most recent was added (`[product] ... jane@example.com has 2, the most recent added 2026-12-02 11:30:00`). The user, or you, then removes those not theirs.
+- With `revokeOnLogoutEverywhere: true`, it removes the passkeys of the user in that fortress instead, recording a `passkey_removed` [account event](#account-events) for each. The user adds them again, with the password.
+
+```php
+PasskeysPlugin::make(revokeOnLogoutEverywhere: true)
+```
+
+`Guardian::logoutEverywhere()` called in your own code warns nothing: check `app(Passkeys::class)->of($fortress, $user)` first, or turn the option on.
+
+A new password, or `revokeOtherAccess()` after a new two-factor secret, keeps the passkeys: a passkey is a way to log in like the password, not something a session holds. The user removes them on the [passkeys page](#pages).
+
 ## Domains
 
 A passkey is bound to a domain, and works on it and on its subdomains. Changing that domain leaves every passkey made before without use.
@@ -89,17 +104,18 @@ Every domain of the fortress must be the `relyingPartyId` or a subdomain of it, 
 
 ## Options
 
-| Option                    | Default                                                                                         |                                                                                                                                                                                                               |
-| ------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `passkeyLogin`            | `true`                                                                                          | Logging in with a passkey. `false` also turns the page of the passkeys off, and skips the migration                                                                                                           |
-| `passkeyLogin*`           |                                                                                                 | [The options of a page](https://github.com/datalogix/laravel-guardian/blob/main/docs/plugins.md#the-options-of-a-page), without `Layout` and `Aliases`: the endpoints of the button have no page of their own |
-| `passkeyLoginRouteAction` | `PasskeyLoginController::class`                                                                 | Only the name of a controller with the `options()` and `login()` methods; anything else throws a `PasskeysConfigurationException`                                                                             |
-| `passkeyLoginMaxAttempts` | `30`                                                                                            | A minute per IP address, counted apart for the options and for logging in                                                                                                                                     |
-| `passkeys`                | `true`                                                                                          | The page of the passkeys. `false` keeps the button of the login page                                                                                                                                          |
-| `passkeys*`               |                                                                                                 | [The options of a page](https://github.com/datalogix/laravel-guardian/blob/main/docs/plugins.md#the-options-of-a-page)                                                                                        |
-| `passkeysMaxAttempts`     | `10`                                                                                            | A minute per user and IP address, counting the options asked for and the passkeys added, renamed and deleted                                                                                                  |
-| `relyingPartyId`          | none (see [domains](#domains))                                                                  | The domain the passkeys are bound to, like `example.com`                                                                                                                                                      |
-| `allowedOrigins`          | `passkeys.allowed_origins` (`APP_URL`) without a domain; with one, the URL of the domain in use | Where passkeys may be used from, like `['https://app.example.com']`                                                                                                                                           |
+| Option                     | Default                                                                                         |                                                                                                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `passkeyLogin`             | `true`                                                                                          | Logging in with a passkey. `false` also turns the page of the passkeys off, and skips the migration                                                                                                           |
+| `passkeyLogin*`            |                                                                                                 | [The options of a page](https://github.com/datalogix/laravel-guardian/blob/main/docs/plugins.md#the-options-of-a-page), without `Layout` and `Aliases`: the endpoints of the button have no page of their own |
+| `passkeyLoginRouteAction`  | `PasskeyLoginController::class`                                                                 | Only the name of a controller with the `options()` and `login()` methods; anything else throws a `PasskeysConfigurationException`                                                                             |
+| `passkeyLoginMaxAttempts`  | `30`                                                                                            | A minute per IP address, counted apart for the options and for logging in                                                                                                                                     |
+| `passkeys`                 | `true`                                                                                          | The page of the passkeys. `false` keeps the button of the login page                                                                                                                                          |
+| `passkeys*`                |                                                                                                 | [The options of a page](https://github.com/datalogix/laravel-guardian/blob/main/docs/plugins.md#the-options-of-a-page)                                                                                        |
+| `passkeysMaxAttempts`      | `10`                                                                                            | A minute per user and IP address, counting the options asked for and the passkeys added, renamed and deleted                                                                                                  |
+| `relyingPartyId`           | none (see [domains](#domains))                                                                  | The domain the passkeys are bound to, like `example.com`                                                                                                                                                      |
+| `allowedOrigins`           | `passkeys.allowed_origins` (`APP_URL`) without a domain; with one, the URL of the domain in use | Where passkeys may be used from, like `['https://app.example.com']`                                                                                                                                           |
+| `revokeOnLogoutEverywhere` | `false`                                                                                         | Removes the passkeys of a user logged out everywhere, instead of keeping them and warning `guardian:logout` (see [logging out everywhere](#logging-out-everywhere))                                           |
 
 ## Pages
 
@@ -113,11 +129,11 @@ Every domain of the fortress must be the `relyingPartyId` or a subdomain of it, 
 
 ## Account events
 
-| Value             | Case                                  | Security event | Details                            |
-| ----------------- | ------------------------------------- | -------------- | ---------------------------------- |
-| `logged_in`       | `AccountEvent::LoggedIn`              | no             | `method`: `passkey`                |
-| `passkey_added`   | `PasskeyAccountEvent::PasskeyAdded`   | yes            | `passkey`: the name of the passkey |
-| `passkey_removed` | `PasskeyAccountEvent::PasskeyRemoved` | yes            | `passkey`: the name of the passkey |
+| Value             | Case                                  | Security event | Details                                                                                                            |
+| ----------------- | ------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `logged_in`       | `AccountEvent::LoggedIn`              | no             | `method`: `passkey`                                                                                                |
+| `passkey_added`   | `PasskeyAccountEvent::PasskeyAdded`   | yes            | `passkey`: the name of the passkey                                                                                 |
+| `passkey_removed` | `PasskeyAccountEvent::PasskeyRemoved` | yes            | `passkey`: the name of the passkey, also for each one removed on [logging out everywhere](#logging-out-everywhere) |
 
 All are kept by default, and the security events sent by default: see [account events](https://github.com/datalogix/laravel-guardian/blob/main/docs/users.md#account-events) and [security events](https://github.com/datalogix/laravel-guardian/blob/main/docs/users.md#security-events). The [notifications plugin](https://github.com/datalogix/laravel-guardian-notifications/blob/main/docs/notifications.md) sends them to the user.
 

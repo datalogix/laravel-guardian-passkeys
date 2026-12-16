@@ -14,6 +14,7 @@ use Datalogix\GuardianPasskeys\Features\PasskeysFeature;
 use Datalogix\GuardianPasskeys\Framework\Inertia\Controllers\PasskeysController;
 use Datalogix\GuardianPasskeys\Framework\Livewire\Pages\ManagePasskeys;
 use Datalogix\GuardianPasskeys\Support\Passkeys\Passkeys;
+use Datalogix\GuardianPasskeys\Support\Passkeys\PasskeysRevocation;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -30,6 +31,8 @@ class PasskeysPlugin extends AbstractPlugin
      * @var list<string>|null
      */
     protected ?array $allowedOrigins = null;
+
+    protected bool $revokeOnLogoutEverywhere = false;
 
     public function getId(): string
     {
@@ -64,7 +67,8 @@ class PasskeysPlugin extends AbstractPlugin
             ->slot('login.after', 'passkeys', livewire: fn () => $this->isEnabled() ? view('guardian::passkey-login', $urls())->render() : '', inertia: 'PasskeyLogin') // @phpstan-ignore argument.type (a view of the plugin, which Larastan doesn't load)
             ->authenticatedPage('passkeys', 'Passkeys', order: 35)
             ->migration(dirname(__DIR__).'/database/migrations/2026_01_01_001300_create_passkeys_table.php', fn (): bool => $this->isEnabled())
-            ->loginMethod('passkeys', fn (Model $user): bool => $this->isEnabled() && app(Passkeys::class)->hasAny($this->fortress, $user));
+            ->loginMethod('passkeys', fn (Model $user): bool => $this->isEnabled() && app(Passkeys::class)->hasAny($this->fortress, $user))
+            ->logoutWarning('passkeys', fn (Fortress $fortress): ?string => app(PasskeysRevocation::class)->warning($fortress));
     }
 
     /**
@@ -75,6 +79,8 @@ class PasskeysPlugin extends AbstractPlugin
      * @param  list<string>|null  $passkeysAliases
      * @param  string|null  $relyingPartyId  The domain the passkeys are bound to, like `example.com`: they work on it and on its subdomains.
      * @param  list<string>|null  $allowedOrigins  Where passkeys may be used from, like `https://app.example.com`.
+     * @param  bool|null  $revokeOnLogoutEverywhere  Removes the passkeys of the users logged out everywhere, instead of
+     *                                               keeping them and warning `guardian:logout`.
      */
     public function configure(
         ?bool $passkeyLogin = null,
@@ -93,6 +99,7 @@ class PasskeysPlugin extends AbstractPlugin
         ?array $passkeysAliases = null,
         ?string $relyingPartyId = null,
         ?array $allowedOrigins = null,
+        ?bool $revokeOnLogoutEverywhere = null,
     ): static {
         // Endpoints without a page: no layout and no aliases.
         $this->configureFeature($this->getPasskeyLoginFeature(), $passkeyLogin, $passkeyLoginRouteAction, $passkeyLoginRouteSlug, $passkeyLoginRouteName, $passkeyLoginResponse, $passkeyLoginMaxAttempts);
@@ -100,6 +107,7 @@ class PasskeysPlugin extends AbstractPlugin
 
         $this->relyingPartyId = $relyingPartyId === null ? $this->relyingPartyId : strtolower($relyingPartyId);
         $this->allowedOrigins = $allowedOrigins ?? $this->allowedOrigins;
+        $this->revokeOnLogoutEverywhere = $revokeOnLogoutEverywhere ?? $this->revokeOnLogoutEverywhere;
 
         return $this;
     }
@@ -172,6 +180,11 @@ class PasskeysPlugin extends AbstractPlugin
 
         // With the scheme and the port of the request, which only its routes on that domain answer.
         return [request()->getHost() === $domain ? request()->getSchemeAndHttpHost() : 'https://'.$domain];
+    }
+
+    public function shouldRevokeOnLogoutEverywhere(): bool
+    {
+        return $this->revokeOnLogoutEverywhere;
     }
 
     protected function currentDomain(): ?string
