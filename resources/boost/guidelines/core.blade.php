@@ -6,6 +6,7 @@
 - Passkeys are bound to the domain of the fortress, or the host of `APP_URL`; `relyingPartyId` sets another, like `example.com` for its subdomains. They need HTTPS, or `localhost`.
 - The page needs the password confirmation of the fortress; adding or deleting a passkey asks for it. Your own page can use the actions `StartPasskeyRegistration`, `RegisterPasskey`, `RenamePasskey` and `RemovePasskey`.
 - A passkey counts as two factors: the two-factor plugin doesn't ask for a code (`multi_factor` in the context of the `LoginAttempt`). The other authentication steps still run.
+- Logging a user out everywhere keeps their passkeys, and `guardian:logout` warns about them; `revokeOnLogoutEverywhere: true` removes them instead. A new password keeps them.
 
 @verbatim
 ```php

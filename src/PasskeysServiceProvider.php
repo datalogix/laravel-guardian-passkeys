@@ -4,10 +4,12 @@ namespace Datalogix\GuardianPasskeys;
 
 use Datalogix\Guardian\Events\CollectingUserData;
 use Datalogix\Guardian\Events\ForgettingUserData;
+use Datalogix\Guardian\Events\RevokingAccess;
 use Datalogix\Guardian\Guardian;
 use Datalogix\Guardian\Support\Plugins\RegistersPluginFiles;
 use Datalogix\GuardianPasskeys\Enums\PasskeyAccountEvent;
 use Datalogix\GuardianPasskeys\Support\Passkeys\Passkeys;
+use Datalogix\GuardianPasskeys\Support\Passkeys\PasskeysRevocation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passkeys\Passkeys as LaravelPasskeys;
@@ -26,6 +28,8 @@ class PasskeysServiceProvider extends ServiceProvider
         }
 
         $this->app->scoped(Passkeys::class);
+        // Scoped: what it kept while logging users out is read by the warning of guardian:logout.
+        $this->app->scoped(PasskeysRevocation::class);
 
         Guardian::registerAccountEvents(PasskeyAccountEvent::class);
         Guardian::registerLoginMethod('passkey', fn (): string => __('Logged in with a passkey'));
@@ -44,5 +48,7 @@ class PasskeysServiceProvider extends ServiceProvider
                 app(Passkeys::class)->forget($event->user);
             }
         });
+
+        Event::listen(RevokingAccess::class, PasskeysRevocation::class);
     }
 }
